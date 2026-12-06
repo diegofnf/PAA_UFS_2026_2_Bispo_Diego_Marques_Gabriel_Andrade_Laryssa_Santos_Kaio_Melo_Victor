@@ -1,0 +1,153 @@
+PERGUNTAS PROVÁVEIS — LARYSSA ANDRADE
+PAA — AV2 — 05/11/2026 — Grupo 2
+Lâminas: 26 (divisor), 27, 28, 29, 30, 31
+Assunto: métricas e instrumentação, configuração experimental, resultados de
+desempenho, qualidade do contexto selecionado, conclusão
+
+
+===========================================================
+BLOCO A — MÉTRICAS (lâmina 27)
+===========================================================
+
+1. Quais métricas vocês usaram?
+"Quatro: tempo de seleção, pico de memória, relevância BM25 total e tokens utilizados."
+
+2. Como mediram o tempo?
+"Com time.perf_counter(), que dá alta resolução — precisão de nanossegundos."
+
+3. Como mediram a memória?
+"Com tracemalloc, que registra o pico de memória alocada pelo Python, em KB."
+
+4. O que o tracemalloc NÃO mede?
+"Memória alocada fora do Python, por bibliotecas em C, e o consumo do processo inteiro.
+Isso é uma limitação declarada."
+
+5. Por que medir relevância e tokens juntos?
+"Porque relevância sozinha premia quem gasta mais orçamento. A relação entre as duas é
+o que mostra custo-efetividade."
+
+6. Como garantem que a comparação é justa?
+"Mesmas entradas, mesmos parâmetros e mesmo ambiente de execução para os dois
+algoritmos, com as mesmas três repetições."
+
+
+===========================================================
+BLOCO B — CONFIGURAÇÃO (lâmina 28)
+===========================================================
+
+7. Quantas medições vocês fizeram?
+"48: duas escalas de N, quatro valores de W, três repetições e dois algoritmos."
+
+8. (ATENÇÃO) A lâmina mostra "2 escalas x 4 W x 3 repetições = 48". Mas isso dá 24.
+"O 48 inclui os dois algoritmos: 2 x 4 x 3 x 2. A legenda da lâmina mostra só as
+combinações de cenário; cada cenário é medido no guloso e na PD."
+
+9. Quais escalas e quais orçamentos?
+"N = 37 e N = 75 candidatos; W = 512, 1.024, 2.048 e 4.096 tokens."
+
+10. Por que 3 repetições?
+"Porque a saída é determinística. A repetição mede ruído de tempo e memória, não
+variação de resultado."
+
+11. Por que não 30 repetições?
+"Porque o resultado não varia e cada execução da PD consome tempo. Três repetições já
+mostram se o tempo é estável."
+
+
+===========================================================
+BLOCO C — RESULTADOS (lâmina 29)
+===========================================================
+
+12. Explique a tabela de W = 4.096.
+"Guloso: 0,14 ms e 2,38 KB. PD: 482,07 ms e 4,13 MB. A PD é cerca de 3.500 vezes mais
+lenta."
+
+13. Por que a memória da PD cresce com W e a do guloso não?
+"Porque a tabela da PD é (N+1) x (W+1): dobrar W dobra a tabela. O guloso guarda só a
+lista ordenada, que depende de N."
+
+14. Por que a memória do guloso oscila (3,549 / 2,351 / 2,383 KB)?
+"É ruído de alocação e coleta de lixo. Funcionalmente é constante."
+
+15. Por que os tempos do guloso não crescem com W?
+"O custo dele é dominado pela ordenação, que depende só de N — e N é fixo em 75. A
+variação em microssegundo é ruído."
+
+16. Qual a tendência geral?
+"O guloso fica estável e submilissegundo; a PD cresce junto com o produto NW."
+
+
+===========================================================
+BLOCO D — QUALIDADE (lâmina 30)
+===========================================================
+
+17. Onde os dois empatam e onde divergem?
+"Empatam em W = 512, 1.024 e 2.048 — mesmo subconjunto e mesmo score. Divergem em
+W = 4.096."
+
+18. Qual foi o ganho da PD?
+"2,7283 pontos: 60,3138 contra 57,5855. Cerca de 4,7%."
+
+19. Por que empataram em três dos quatro cenários?
+"Porque com orçamento menor a ordem por densidade do guloso coincide com a escolha
+ótima. A divergência só aparece quando sobra espaço para combinações melhores."
+
+20. Por que a PD usou mais tokens (4.093 contra 3.820)?
+"Porque escolheu uma combinação de chunks que soma mais valor, e essa combinação ocupa
+mais orçamento. Ela maximiza valor, não minimiza uso."
+
+21. Quem ganhou em custo-efetividade?
+"O guloso: 13,11 contra 12,80 de relevância por mil tokens de prompt. O ganho da PD
+custa mais tokens de contexto."
+
+22. Qual a recomendação prática?
+"Até 2.048 tokens, guloso — mesmo resultado, muito mais rápido. Em 4.096, a PD vale a
+pena se a relevância extra importar mais que os 318 tokens a mais e o tempo."
+
+
+===========================================================
+BLOCO E — CONCLUSÃO (lâmina 31)
+===========================================================
+
+23. Quais são os 8 casos de teste?
+"Normal, capacidade zero, item maior que W, entrada ampla, empate determinístico,
+entrada vazia, duplicatas sem mutação e o contraexemplo guloso."
+
+24. Qual a conclusão do trabalho?
+"Os dois algoritmos resolvem o problema, com trade-off claro: o guloso é eficiência —
+rápido e econômico em memória; a PD é garantia de ótimo, e só entrega ganho real em
+orçamentos grandes."
+
+25. Então a PD não vale a pena?
+"Vale quando o orçamento é grande e a latência de seleção não é crítica. Em 3 dos 4
+cenários ela não trouxe ganho nenhum — isso também é um resultado."
+
+26. O que vocês fariam diferente?
+"Testar mais consultas e escalas, medir a latência real em vez de estimar, e comparar
+com embeddings."
+
+
+===========================================================
+NÚMEROS PARA TER NA PONTA DA LÍNGUA
+===========================================================
+48 medições  |  N = 37 e 75  |  W = 512, 1.024, 2.048, 4.096  |  3 repetições
+
+W = 512 : guloso 0,1441 ms / 3,549 KB   |  PD    9,6147 ms /   321,172 KB
+W = 1024: guloso 0,5354 ms / 2,351 KB   |  PD   50,8782 ms /   699,812 KB
+W = 2048: guloso 0,0968 ms / 2,351 KB   |  PD  159,4285 ms / 1.636,367 KB
+W = 4096: guloso 0,1360 ms / 2,383 KB   |  PD  482,0712 ms / 4.130,406 KB
+
+Qualidade em W = 4.096: guloso 57,5855 (3.820 tokens) x PD 60,3138 (4.093 tokens)
+Ganho da PD: +2,7283 pontos (~4,7%)
+Relevância por mil tokens de prompt: guloso 13,11 x PD 12,80
+8 casos de teste aprovados
+
+
+===========================================================
+O QUE NÃO AFIRMAR
+===========================================================
+- "A PD foi 900 vezes mais lenta."  -> Esse número é de outro recorte (lâmina 23 antiga).
+  O número válido do benchmark é ~3.500x (482,07 ms contra 0,14 ms).
+- "Medimos a latência do LLM."  -> Não. Só seleção e montagem foram medidas.
+- "A PD melhora a resposta."  -> Ela melhora a relevância do contexto. A resposta não
+  foi avaliada.

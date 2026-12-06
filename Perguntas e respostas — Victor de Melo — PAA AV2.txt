@@ -1,0 +1,191 @@
+PERGUNTAS PROVÁVEIS DO PROFESSOR — VICTOR DE MELO (lâminas 19 a 25)
+PAA — AV2 — 05/11/2026 — Grupo 2
+
+
+===========================================================
+BLOCO 1 — MODELAGEM (mochila)
+===========================================================
+
+1. Por que mochila 0/1 e não mochila fracionária?
+"Porque chunk é indivisível. Não dá para levar meio trecho sem quebrar o sentido do
+texto — ou entra inteiro, ou fica fora. Por isso a variável x é binária."
+
+2. O que é o w e o que é o v?
+"w é o custo em tokens do chunk; v é o score BM25, ou seja, a relevância dele para a
+consulta. A gente maximiza o v sem estourar o W."
+
+3. De onde vem o W = 7.426 tokens?
+"Da janela de entrada de 8.192 menos a reserva fixa de 766: 190 para as instruções,
+512 para a resposta e 64 de margem de segurança."
+
+4. Por que não usar a janela inteira como W?
+"Porque o modelo precisa de espaço para responder. Se eu ocupar 100% da janela com
+contexto, não sobra lugar para a resposta."
+
+5. Por que só 75 dos 182 chunks entram?
+"Só os que têm BM25 positivo são candidatos. Os outros têm relevância zero e nunca
+entrariam na solução ótima. E não usamos corte Top-k, para não descartar candidato
+antes de olhar o custo."
+
+
+===========================================================
+BLOCO 2 — ALGORITMOS
+===========================================================
+
+6. Qual a diferença entre o guloso e a PD?
+"O guloso ordena por densidade v/w e inclui se couber: roda em O(N log N), mas não
+garante o ótimo. A PD monta uma tabela (N+1) x (W+1) e testa incluir ou ignorar cada
+item: O(NW), com ótimo garantido."
+
+7. Por que o guloso pode falhar? Dá um exemplo.
+"W igual a 10: item A custa 6 e vale 30 (densidade 5,0); B e C custam 5 e valem 22
+cada (densidade 4,4). O guloso pega o A e para com 30. A PD pega B mais C e chega a
+44."
+
+8. Por que a PD é pseudo-polinomial?
+"Porque o tempo depende do valor numérico do W, não do número de bits da entrada. Se
+o W dobra, o tempo dobra, mesmo com a mesma quantidade de itens."
+
+9. Então a PD é exponencial?
+"Não. A força bruta é O(2^N); a PD reduz para O(NW) porque reaproveita subproblemas
+que se repetem. Ela só é 'pseudo' polinomial porque depende do valor do W."
+
+10. Mochila 0/1 é NP-difícil. Como vocês resolvem em tempo polinomial?
+"A gente não resolve o caso geral. A PD é exata em tempo pseudo-polinomial; quando o
+W cresce muito, ela deixa de ser viável — e é justamente por isso que o guloso
+aparece como alternativa."
+
+11. Qual o custo de espaço da PD?
+"Também O(NW): a tabela inteira. Em W igual a 4.096 com 75 itens deu pico de 4,13 MB
+medido pelo tracemalloc."
+
+12. Daria para gastar menos memória na PD?
+"Daria — guardando só duas linhas, O(W), para achar o valor ótimo. Mas aí perde a
+tabela e você precisa reconstruir a solução de outro jeito. A gente manteve a tabela
+completa para poder fazer o backtracking."
+
+13. Por que a PD não ganhou em todos os W?
+"Em W de 512, 1.024 e 2.048 os dois chegaram ao mesmo subconjunto. A diferença só
+aparece em 4.096, quando a ordem por densidade do guloso deixa valor na mesa:
+60,3138 contra 57,5855."
+
+
+===========================================================
+BLOCO 3 — RESULTADOS E NÚMEROS
+===========================================================
+
+14. O que significa "3.500 vezes mais lento"?
+"É a razão entre os tempos de seleção em W igual a 4.096: 482,07 ms da PD contra
+0,14 ms do guloso. Cerca de 3.500 vezes — para ganhar 2,73 pontos de relevância."
+
+15. Mas isso não inviabiliza a PD?
+"Para seleção, sim, é caro. Mas 482 ms é menos de meio segundo, e o decode da resposta
+leva 8,5 s. Na ponta, o seletor não é o gargalo."
+
+16. Por que o guloso tem relevância por 1.000 tokens maior?
+"Porque ele gasta menos prompt: 4.394 contra 4.712 tokens. Dividindo, 13,11 contra
+12,80 por mil tokens. Ótimo em valor não é a mesma coisa que custo-efetivo."
+
+17. Por que a PD gastou 318 tokens a mais de prompt?
+"Porque escolheu 11 chunks em vez de 10. Cada chunk traz cabeçalho de fonte e
+separador, então o overhead sobe de 623 para 667 tokens."
+
+18. Por que o tempo do guloso não cresce com o W?
+"Porque o custo dele é dominado pela ordenação, que depende só do N — e o N é 75 em
+todos os casos. Na escala de microssegundo, a variação que aparece é ruído de
+medição."
+
+19. Como vocês sabem que a PD está certa?
+"Comparamos com um oráculo de força bruta que enumera todos os subconjuntos em
+instâncias pequenas. A PD bate exatamente o mesmo valor máximo. Além disso, são 8
+casos de teste aprovados."
+
+20. Quantas medições vocês fizeram?
+"48: duas escalas de N (37 e 75), quatro valores de W, três repetições e os dois
+algoritmos — 2 x 4 x 3 x 2."
+(ATENÇÃO: a lâmina 28 mostra "2 escalas x 4 W x 3 repetições = 48", que dá 24. Se ele
+apontar isso, responda que o 48 inclui os dois algoritmos, um guloso e um PD.)
+
+21. Por que só 3 repetições?
+"Porque a saída dos dois algoritmos é determinística — mesma entrada, mesmo resultado.
+A repetição serve para medir ruído de tempo e memória, não variabilidade de resposta."
+
+
+===========================================================
+BLOCO 4 — MONTAGEM E VALIDAÇÃO
+===========================================================
+
+22. O que é a deduplicação e quanto ela economiza?
+"Antes de contar tokens, removemos trechos idênticos ou exatamente sobrepostos. Em W
+igual a 4.096 isso economizou 57 tokens."
+
+23. O que é a redundância por 5-gramas?
+"É a fração de sequências de 5 palavras que se repetem entre os trechos do mesmo
+contexto. Ficou em até 2,53% no guloso e 3,28% na PD em W igual a 4.096."
+
+24. Por que recontar tokens com o tiktoken se já se sabe o custo de cada chunk?
+"Porque a montagem adiciona cabeçalho de fonte e separador. O custo real do prompt
+não é a soma dos chunks — por isso a gente mede o texto final."
+
+25. O que acontece se não couber?
+"O sistema sinaliza o estouro em vez de truncar em silêncio. Truncar esconderia o
+problema e cortaria frase no meio."
+
+
+===========================================================
+BLOCO 5 — JANELA E LATÊNCIA
+===========================================================
+
+26. O que significa "28 de 80 estouraram"?
+"Em 80 execuções integrais do pipeline, 28 não couberam na janela depois de reservar
+o espaço da resposta. Em 1.024 tokens a janela efetiva fica pequena demais e o
+contexto se esvazia — por isso a menor janela que comporta a seleção é 2.048."
+
+27. Por que a latência é estimada e não medida?
+"Porque a gente não tinha acesso a um modelo pago para medir. Usamos as taxas
+declaradas: 2.000 tokens por segundo de prefill e 60 de decode."
+
+28. Então 10,9 segundos não é real?
+"É estimativa, e está declarado como limitação. O que é medido é a seleção e a
+montagem — juntas ficam abaixo de 32 ms."
+
+
+===========================================================
+BLOCO 6 — LIMITAÇÕES (o professor gosta de atacar aqui)
+===========================================================
+
+29. Uma consulta só não é pouco?
+"É pouco, e a gente declara isso. Uma consulta, uma escala de corpus: o resultado não
+generaliza. É o escopo do trabalho, não uma conclusão sobre todos os casos."
+
+30. Por que BM25 e não embeddings?
+"BM25 é lexical, determinístico, barato e auditável — dá um score por chunk e não
+depende de GPU. Embeddings ficam como trabalho futuro."
+
+31. Vocês mediram se a resposta do LLM melhorou?
+"Não. A gente mede a qualidade do contexto selecionado, não a resposta gerada. É uma
+das ameaças à validade, declarada na seção 11 do relatório."
+
+32. O que é "lost in the middle"?
+"É o efeito de modelos aproveitarem pior a informação que está no meio de contextos
+longos. A gente não mediu — está listado como limitação."
+
+33. Onde está a diferença entre guloso e PD na prática?
+"Em W igual a 4.096: 2,73 pontos de relevância a mais para a PD, com 318 tokens a
+mais de prompt e cerca de 3.500 vezes mais tempo de seleção."
+
+
+===========================================================
+NÚMEROS PARA TER NA PONTA DA LÍNGUA
+===========================================================
+Janela 8.192  |  reserva 766 (190 + 512 + 64)  |  W = 7.426
+182 chunks  |  75 candidatos  |  74.055 tokens  |  chunk de 148 a 1.721 tokens
+48 medições  |  N = 37 e 75  |  W = 512, 1.024, 2.048, 4.096
+Guloso: O(N log N), memória O(N)
+PD: O(NW) tempo e espaço, reconstrução O(N)
+PD em W=4.096: 482,07 ms / 4,13 MB  |  Guloso: 0,14 ms / 2,38 KB  |  ~3.500x
+Relevância: 57,5855 (guloso) x 60,3138 (PD) = +2,73 (+4,7%)
+Prompt final: 4.394 x 4.712  |  overhead 623 x 667  |  relev/1k: 13,11 x 12,80
+76 x 4.097 = 311 mil estados  |  janela de 128k = 9,7 milhões de estados = ~76 MB
+Montagem: 1,17 a 31,89 ms  |  dedupe -57 tokens  |  redundância até 2,53% (3,28% na PD)
+28 de 80 estouraram  |  latência 10,9 s, sendo 8,5 s de decode

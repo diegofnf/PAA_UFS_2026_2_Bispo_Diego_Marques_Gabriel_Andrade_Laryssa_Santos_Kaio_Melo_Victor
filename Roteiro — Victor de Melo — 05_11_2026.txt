@@ -1,0 +1,159 @@
+ROTEIRO — VICTOR DE MELO (lâminas 19 a 25)
+PAA — AV2 — 05/11/2026 — Grupo 2
+Alvo: 5 a 6 minutos  |  Ritmo: ~140 palavras/min
+
+
+===========================================================
+LÂMINA 19 — Divisor (10 s)
+===========================================================
+Olá, meu nome é Victor de Melo, e vou mostrar a parte em que a seleção
+sai do algoritmo e vira prompt: quanto de fato cabe na janela do modelo,
+quanto custa montar esse contexto e o que a otimalidade da Programação
+Dinâmica entrega na prática.
+
+
+===========================================================
+LÂMINA 20 — Do orçamento da mochila ao orçamento do prompt (70 s)
+===========================================================
+Até aqui a mochila tinha um W genérico. Agora o W recebe um valor concreto.
+
+Partimos de uma janela de entrada de 8.192 tokens. Desses, 766 já estão
+comprometidos: 190 para as instruções, 512 para a resposta e 64 de margem
+de segurança. Sobram 7.426 tokens para os trechos. Esse é o nosso W.
+
+Do outro lado, o valor v-i é o score BM25 de cada chunk: o quanto ele
+responde à consulta. E o custo w-i é o tamanho em tokens. A regra é a
+mesma da mochila 0/1: maximizar a soma dos scores sem passar de W, levando
+cada chunk inteiro.
+
+Aplicando aos nossos dados: dos 182 chunks do corpus, 75 têm BM25 positivo.
+Somados, eles dão 74.055 tokens. Só que o custo por chunk varia muito —
+de 148 a 1.721 tokens. E aqui já aparece o problema: com W igual a 512, um
+único chunk de 513 tokens não cabe. Ou seja, não é questão de ordenar por
+relevância: é escolher um subconjunto. E a mochila não é fracionária —
+não existe meio chunk.
+
+
+===========================================================
+LÂMINA 21 — Montar o contexto com evidências e fontes (65 s)
+===========================================================
+Selecionar é só o primeiro passo. O pipeline tem três etapas.
+
+Primeiro, selecionar: guloso ou PD decidem o subconjunto dentro de W, de
+forma determinística — mesma instância, mesmo resultado.
+
+Segundo, montar: cada trecho entra com cabeçalho de fonte — arquivo, página
+e score. Antes de contar tokens, aplicamos deduplicação exata; depois
+ordenamos por relevância decrescente e colocamos marcadores entre os trechos.
+
+Terceiro, validar: recontamos os tokens do texto final com o tiktoken,
+medimos a redundância por 5-gramas e, se não couber, sinalizamos o estouro
+em vez de truncar em silêncio.
+
+O custo disso é pequeno: de 1,17 a 31,89 milissegundos por montagem, com
+pico de 20 a 630 KB. A deduplicação economiza 57 tokens em W igual a 4.096,
+e a redundância fica em até 2,53% no guloso, chegando a 3,28% na PD em
+W igual a 4.096.
+
+A moral é essa: montar custa milissegundos. Quem domina o custo real é a
+codificação BPE do prompt final e a inferência do modelo.
+
+
+===========================================================
+LÂMINA 22 — Prompt, overhead e o preço da otimalidade (70 s)
+===========================================================
+E é isso que esta tabela mostra. Conforme W cresce, o guloso leva 1, 2, 5
+e 10 chunks, e o prompt final vai de 607 a 4.394 tokens. O overhead —
+cabeçalhos e separadores — sobe de 237 para 623 tokens, porque mais trechos
+significam mais cabeçalhos.
+
+No maior orçamento, a PD leva 11 chunks e um prompt de 4.712 tokens. A
+relevância total é maior: 60,31 contra 57,59, um ganho de 2,73 pontos, ou
+4,7%. Mas a PD gasta 318 tokens de prompt a mais para conseguir isso.
+
+E aí vem o ponto que a gente quer destacar: ótimo em valor não é a mesma
+coisa que custo-efetivo. Dividindo a relevância pelos milhares de tokens,
+o guloso fica em 13,11 e a PD em 12,80. Ou seja, no maior orçamento o
+guloso ainda entrega mais relevância por token.
+
+
+===========================================================
+LÂMINA 23 — Complexidade: Θ(NW) contra Θ(N log N) (75 s)
+===========================================================
+Essa diferença tem nome e tem custo.
+
+O guloso é Θ(N log N): a ordenação domina, a varredura é linear e a memória
+é Θ(N), porque não existe tabela. A PD é Θ(NW): são (N+1) vezes (W+1)
+estados, cada um resolvido em tempo constante, mais Θ(N) para reconstruir
+a solução no backtracking.
+
+Vale dizer o que isso significa: a PD é pseudo-polinomial. O custo depende
+do valor de W, não do tamanho da entrada. W igual a 4.096 cabe em 12 bits,
+mas a tabela tem 4.097 colunas. Com 75 itens, são 76 vezes 4.097 — cerca de
+311 mil estados. Parece pouco, mas se a janela for de 128 mil tokens, como
+nos modelos de hoje, são cerca de 9,7 milhões de estados, e só a tabela
+consome aproximadamente 76 megabytes.
+
+Na medição com W igual a 4.096: a PD leva 482,07 milissegundos, com pico de
+4,13 MB; o guloso leva 0,14 milissegundo, com 2,38 KB. É cerca de 3.500 vezes
+mais lento para ganhar 2,73 pontos de relevância.
+
+
+===========================================================
+LÂMINA 24 — Por que reservar: estouro de janela e latência (75 s)
+===========================================================
+E por que reservar, em vez de simplesmente cortar? Este gráfico responde.
+
+A figura mostra a folga da janela depois da resposta e da margem de
+segurança. Quando a curva cai abaixo da linha preta, o contexto não cabe.
+
+No nosso conjunto de execuções, 28 de 80 estouraram a janela. É por isso
+que o ajuste sinaliza o estouro em vez de cortar o texto em silêncio. E a
+menor janela que comporta a seleção ficou entre 2.048 e 8.192 tokens, para
+W igual a 1.024, 2.048 e 4.096.
+
+Do outro lado está a latência. A estimativa para 2.000 tokens por segundo
+de prefill e 60 tokens por segundo de decode dá 10,9 segundos no total — e
+8,5 desses segundos são decode, não seleção. Seleção e montagem juntas
+ficam abaixo de 32 milissegundos. Ou seja: otimizar o seletor é importante,
+mas não é o gargalo.
+
+
+===========================================================
+LÂMINA 25 — Limitações e ameaças à validade (65 s)
+===========================================================
+Para fechar, o que este experimento não prova.
+
+Escopo: uma consulta, uma escala. Não dá para generalizar.
+
+Medição: o BM25 mede relevância lexical, não qualidade — e não avaliamos a
+resposta gerada.
+
+Tokenização: cl100k_base é a nossa unidade; outro modelo conta diferente.
+
+Contexto: 28 de 80 execuções estouraram a janela, e em W igual a 1.024 o
+contexto fica vazio.
+
+Desempenho: a latência é estimada, não medida, e o tracemalloc é específico
+do Python.
+
+E ordem e corte: a deduplicação lexical corta frase, e o efeito
+"lost in the middle" não foi medido.
+
+O importante é que nada foi estimado no lugar de medido. As ameaças à
+validade estão detalhadas na seção 11 e na seção 15 do relatório, e no
+arquivo CONTEXTO_LLM.md.
+
+Obrigado. Passo para a Laryssa, que vai mostrar os resultados comparativos.
+
+
+===========================================================
+TEMPO ACUMULADO
+===========================================================
+Lâmina 19 ....... 0:10
+Lâmina 20 ....... 1:20
+Lâmina 21 ....... 2:25
+Lâmina 22 ....... 3:35
+Lâmina 23 ....... 4:50
+Lâmina 24 ....... 6:05
+Lâmina 25 ....... 7:10

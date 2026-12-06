@@ -1,0 +1,13 @@
+## 15. Ameaças à validade
+
+**Constructo.** A relevância é operacionalizada pelo score Okapi BM25, que mede similaridade lexical, não pertinência semântica. Por isso **não se reporta Precision@k**: o trabalho não construiu conjunto de relevância anotado, e o edital exige a métrica apenas “quando houver referência de relevância” (*Seção 7.3*). O corte é **por posição** (Top-k), **não por limiar**, de modo que um chunk que casa um único termo genérico pode ocupar a última posição com score baixo sem sinalização de baixa confiança.
+
+**Interna (medição).** O erro de maior impacto foi metodológico: a Etapa 5 cronometrava o subprocesso inteiro, e o `import nltk` (≈920 ms) dominava a busca (≈41 ms), **invertendo o ranking** — corrigido para medição *in-process*. Com poucos candidatos, o ruído da máquina domina diferenças pequenas (**C2 × C3** na Carga 2), que não são interpretadas como efeito algorítmico. O `memoria_pico_bytes` mede apenas a **memória auxiliar** da região cronometrada, não o *footprint* total.
+
+**Externa (generalização).** O corpus é **pequeno e estreito** — **7 documentos, 83 páginas, ~4,50 MB, 182 chunks**, em pt-BR, restritos ao PROCC/UFS e a um edital CAPES. Os resultados **não são extrapoláveis** para outros domínios ou idiomas (consulta em inglês → 0 postings), e a escala limita a força das razões medidas, que se apoiam na **complexidade analítica**, não nos tempos.
+
+**Conclusão.** As baterias têm apenas **2 repetições** por célula e comparam **custo**, não qualidade (as três configurações devolvem o mesmo **Top-k**). As cargas sintéticas são determinísticas (semente `20260923`); só os tempos variam entre máquinas.
+
+**Qualidade do corpus.** `doc_003` é uma **minuta** (pode não ser o ato vigente); a página 1 de `doc_006` é capa digitalizada sem texto extraível (**conteúdo irrecuperável**); consultas só de stopwords retornam vazio **por construção**. O corpus é uma **fotografia** de 02/09/2026 e não distingue norma vigente de revogada.
+
+**Mitigação.** A ordenação total `(−score, id_chunk)` garante saída **única e determinística**, permitindo auditoria ponta a ponta, e a ausência de ground truth está **declarada explicitamente** em `ANALISE_CORRETUDE_COMPLEXIDADE.md` e `RAG_GENAI.md` (§4).

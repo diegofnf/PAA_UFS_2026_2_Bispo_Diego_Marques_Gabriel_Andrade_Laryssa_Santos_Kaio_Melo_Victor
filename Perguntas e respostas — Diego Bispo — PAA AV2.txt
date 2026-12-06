@@ -1,0 +1,148 @@
+PERGUNTAS PROVÁVEIS — DIEGO BISPO
+PAA — AV2 — 05/11/2026 — Grupo 2
+Lâminas: 1 (abertura), 2 (divisor), 3, 4, 5, 6
+Assunto: corpus, busca BM25, entrada/saída, tokenização, experimento, casos de borda
+
+
+===========================================================
+BLOCO A — CORPUS E BUSCA
+===========================================================
+
+1. O que vocês estão usando como base?
+"Sete PDFs do corpus da AV1, divididos em 182 chunks, com texto e fonte preservados.
+A busca é lexical, por BM25."
+
+2. O que é o BM25?
+"É uma função de ranking lexical. Ela soma a contribuição dos termos da consulta que
+aparecem no chunk, saturando a repetição e normalizando pelo tamanho do texto. Devolve
+um score por chunk."
+
+3. Por que BM25 e não busca vetorial/embeddings?
+"BM25 é determinístico, barato, auditável e não precisa de treino nem de GPU. Para o
+nosso problema — medir relevância e comparar dois algoritmos — ele dá um score claro
+por chunk. Embeddings ficam como trabalho futuro."
+
+4. O que é um chunk?
+"Um bloco de texto extraído de um PDF, guardando o arquivo e a página de origem. O
+chunking já veio da AV1."
+
+5. Por que 182 chunks?
+"É o resultado do chunking dos 7 PDFs. O tamanho do chunk foi definido na AV1 e foi
+mantido igual, para comparar com o mesmo corpus."
+
+6. Qual foi a consulta usada?
+"'Critérios para atribuição de bolsas e requisitos de matrícula'. Ela retornou 75 dos
+182 chunks com BM25 positivo."
+
+7. Por que só 75 são candidatos?
+"Porque chunk com score zero não contribui para o objetivo: pegar ou não pegar esse
+chunk não muda a relevância total, só gasta orçamento. Então ele sai da entrada."
+
+8. Por que não fizeram corte Top-k?
+"Porque Top-k corta por score e ignora o custo. Um chunk muito bem ranqueado pode ser
+enorme e consumir todo o orçamento. Sem Top-k, a decisão fica toda com o algoritmo."
+
+
+===========================================================
+BLOCO B — ENTRADA, SAÍDA E TOKENIZAÇÃO
+===========================================================
+
+9. Qual é exatamente a entrada do algoritmo?
+"Um JSON com, para cada chunk, ID, texto, fonte, w (custo em tokens) e v (score BM25),
+mais o limite W. É a instância da mochila."
+
+10. E a saída?
+"Os chunks selecionados com ID, texto e fonte, mais os totais de tokens e de score."
+
+11. Por que a unidade é token e não palavra ou caractere?
+"Porque o que limita o contexto do modelo é token. Palavra não serve: 'matrícula' pode
+virar mais de um token."
+
+12. O que é o tiktoken e por que cl100k_base?
+"tiktoken é a biblioteca de tokenização da OpenAI e cl100k_base é a codificação que a
+gente fixou. Fixar a codificação garante que os dois algoritmos sejam medidos na mesma
+unidade."
+
+13. Um token é uma palavra?
+"Não. Pode ser uma palavra inteira, parte dela ou pontuação — depende do vocabulário."
+
+14. Por que 74.055 tokens se o limite é 8.192?
+"Porque 74.055 é a soma de todos os candidatos, incluindo sobreposições. É justamente
+por isso que o problema existe: não cabe tudo, precisa escolher."
+
+15. Por que usaram tiktoken e não o tokenizer do modelo que vão usar?
+"Porque precisávamos de uma unidade fixa e reproduzível. Outro modelo conta diferente —
+isso está declarado como limitação na lâmina 25."
+
+
+===========================================================
+BLOCO C — DESENHO DO EXPERIMENTO
+===========================================================
+
+16. Quantos cenários vocês rodaram?
+"48 medições: duas escalas de candidatos (37 e 75), quatro valores de W (512, 1.024,
+2.048 e 4.096), três repetições e os dois algoritmos."
+
+17. Por que N = 37 e N = 75?
+"75 é o conjunto completo de candidatos; 37 é a metade, para ver se o comportamento
+muda com a escala."
+
+18. Por que esses quatro valores de W?
+"Representam a faixa realista de orçamento de contexto: do apertado (512) ao folgado
+(4.096)."
+
+19. Por que 3 repetições?
+"Porque a saída dos algoritmos é determinística. A repetição serve para medir ruído de
+tempo e memória, não variabilidade de resposta."
+
+20. O que mudou da AV1 para a AV2?
+"A AV1 entregou a base: corpus, chunks e scores BM25. A AV2 usa essa mesma base para
+decidir o que cabe no contexto — é um problema de otimização em cima do ranking."
+
+
+===========================================================
+BLOCO D — CORRETUDE E CASOS DE BORDA
+===========================================================
+
+21. Como vocês sabem que a resposta é válida?
+"Conferimos que os IDs selecionados pertencem à entrada, que não há repetição, que o
+custo total não passa de W e que os totais de tokens e score conferem. E, na PD, que o
+valor é o ótimo."
+
+22. Quais casos de borda existem?
+"Entrada vazia ou W igual a zero devolve conjunto vazio; item maior que W fica fora;
+empate tem regra fixa de desempate; ID repetido é erro."
+
+23. Como vocês desempatam?
+"No guloso: maior score, depois menor custo, depois menor ID. Na PD, mantém a escolha
+anterior. Nos dois casos o resultado é determinístico."
+
+24. Por que ID repetido é erro e não é ignorado?
+"Porque o ID identifica o chunk na contabilidade de custo. Duplicata quebraria a soma
+de tokens e a unicidade da solução."
+
+25. E dois chunks com o mesmo texto e IDs diferentes?
+"São preservados. A deduplicação é sobre conteúdo, não sobre ID."
+
+26. O que é o baseline e por que ele existe?
+"O guloso por densidade v/w: inclui se couber, senão passa para o próximo. É rápido e
+simples, mas não garante o ótimo — serve de régua para a Programação Dinâmica."
+
+
+===========================================================
+NÚMEROS PARA TER NA PONTA DA LÍNGUA
+===========================================================
+7 PDFs  |  182 chunks  |  75 com BM25 positivo  |  74.055 tokens no total
+Consulta: critérios de bolsas e requisitos de matrícula
+tiktoken 0.14.0, cl100k_base
+Escalas N = 37 e 75  |  W = 512, 1.024, 2.048, 4.096  |  3 repetições  |  48 medições
+Entrada: ID, texto, fonte, w (tokens), v (BM25), W  |  Saída: chunks + totais
+
+
+===========================================================
+O QUE NÃO AFIRMAR
+===========================================================
+- "Medimos a qualidade da resposta do modelo."  -> Não mediram. Falam de relevância do
+  contexto.
+- "O BM25 entende o significado."  -> Não. É busca lexical, por termo.
+- "4.096 é o limite do modelo."  -> É o maior orçamento TESTADO, não um limite do modelo.

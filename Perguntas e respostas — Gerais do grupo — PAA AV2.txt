@@ -1,0 +1,85 @@
+PERGUNTAS GERAIS — GRUPO 2
+PAA — AV2 — 05/11/2026
+Estas podem ser feitas a QUALQUER integrante. Todos devem saber responder.
+
+
+===========================================================
+1. QUAL É A CONTRIBUIÇÃO DO TRABALHO EM UMA FRASE?
+"Formulamos a seleção de contexto como uma mochila 0/1 e comparamos dois algoritmos:
+o guloso, que é rápido mas sem garantia, e a Programação Dinâmica, que é ótima mas
+cara. O resultado mostra que o ótimo em relevância não é o mesmo que o melhor
+custo-benefício."
+
+2. POR QUE ESSE TEMA?
+"Porque todo modelo de linguagem tem uma janela de contexto limitada, e decidir o que
+entra nela é um problema de otimização — que é exatamente o conteúdo de PAA."
+
+3. ONDE ESTÁ A ANÁLISE DE ALGORITMOS NO TRABALHO?
+"Em três lugares: na modelagem (redução do problema real à mochila 0/1), na análise de
+complexidade (O(N log N) contra O(NW), e a PD sendo pseudo-polinomial) e na comparação
+empírica com baseline, com garantia de corretude."
+
+4. QUAL A DIFERENÇA ENTRE OS DOIS ALGORITMOS?
+"O guloso decide por densidade v/w em O(N log N) e não garante o ótimo. A PD decide por
+tabela (N+1) x (W+1) em O(NW) e garante o ótimo. É velocidade contra garantia."
+
+5. QUAL É A MAIOR LIMITAÇÃO DO TRABALHO?
+"O escopo: uma consulta, um corpus, 75 candidatos. E a latência do modelo é estimada,
+não medida. O resultado não generaliza — a gente declara isso na lâmina de limitações."
+
+6. ENTÃO O RESULTADO NÃO VALE NADA?
+"Vale como comparação controlada: mesma instância, mesmos dados, mesmos parâmetros. A
+gente não afirma que o guloso sempre empata; afirma que, nesse recorte, empatou em três
+dos quatro orçamentos."
+
+7. QUAL DOS DOIS VOCÊS USARIAM EM PRODUÇÃO?
+"Depende do orçamento. Para baixa latência, guloso: é submilissegundo e economiza
+memória. Para contexto grande e geração offline, PD."
+
+8. A MOCHILA 0/1 É O MELHOR MODELO PARA ISSO?
+"É o modelo mais direto: orçamento único e itens indivisíveis. Modelos mais ricos
+existiriam — múltiplas restrições ou diversidade entre trechos — mas exigiriam outro
+algoritmo, e o objetivo era comparar PD com guloso."
+
+9. POR QUE NÃO USARAM UM SOLVER DE PROGRAMAÇÃO LINEAR INTEIRA?
+"Porque o objetivo era comparar dois algoritmos clássicos de PAA. Um solver resolveria
+o problema, mas esconderia a análise de complexidade."
+
+10. SE O CORPUS FOSSE DEZ VEZES MAIOR, O QUE MUDA?
+"O guloso escala bem: N log N. A PD tem N vezes W estados, então o N também encarece a
+tabela. Com mais candidatos, a diferença de custo a favor do guloso aumenta."
+
+11. POR QUE MEDIR MEMÓRIA E NÃO SÓ TEMPO?
+"Porque em contexto de LLM a memória é o gargalo da PD: a tabela é O(NW). Um algoritmo
+que só cabe em servidor grande não é solução prática."
+
+12. O QUE É UMA JANELA DE CONTEXTO?
+"É o limite de tokens que o modelo consegue receber de uma vez. Instruções, trechos
+recuperados, consulta e resposta dividem esse mesmo orçamento."
+
+13. QUAL SERIA O PRÓXIMO PASSO?
+"Três: medir latência real em um modelo, usar mais consultas e escalas, e comparar o
+BM25 com recuperação por embeddings."
+
+14. O QUE VOCÊS APRENDERAM COM O TRABALHO?
+"Que reduzir um problema real a um problema clássico é a parte difícil — e que a
+escolha do algoritmo depende do orçamento, não de qual é 'melhor'."
+
+15. POR QUE O GRUPO ESCOLHEU COMPARAR, E NÃO SÓ USAR O MELHOR?
+"Porque 'melhor' depende da métrica. Em tempo e memória o guloso ganha; em garantia de
+ótimo a PD ganha. Comparar era o objetivo do trabalho."
+
+
+===========================================================
+QUEM RESPONDE O QUÊ (para não se atropelarem)
+===========================================================
+Corpus, BM25, chunking, tokenização, entrada/saída, casos de borda ..... Diego
+Modelagem da mochila, guloso, PD, recorrência, backtracking ............. Kaio
+Contraexemplo, complexidade comparada, suíte de testes, oráculo ........ Gabriel
+Orçamento de prompt, montagem/validação, overhead, janela, limitações ... Victor
+Métricas, configuração, tabela de tempo/memória, qualidade, conclusão .... Laryssa
+Complexidade assintótica formal, NP-dificuldade ......................... Kaio
+Garantia de corretude .................................................. Gabriel
+
+Se a pergunta for do bloco de outro: responda a parte que você sabe e
+devolva — "isso o Kaio detalhou na lâmina 12". Nunca invente número.

@@ -1,0 +1,125 @@
+PERGUNTAS PROVÁVEIS — GABRIEL MARQUES
+PAA — AV2 — 05/11/2026 — Grupo 2
+Lâminas: 14 (divisor), 15, 16, 17, 18
+Assunto: contraexemplo do guloso, comparação de desempenho, validação da PD
+(fronteiras/integridade e prova de optimalidade)
+
+
+===========================================================
+BLOCO A — CONTRAEXEMPLO (lâmina 15)
+===========================================================
+
+1. Para que serve o contraexemplo?
+"Para provar que o guloso não garante solução ótima. Basta uma instância em que ele
+perde para mostrar que a heurística falha."
+
+2. Descreva a instância.
+"Capacidade 10. Item A: custo 6, valor 30, densidade 5,0. Item B: custo 5, valor 22,
+densidade 4,4. Item C: custo 5, valor 22, densidade 4,4."
+
+3. O que o guloso faz?
+"Pega o A, porque tem a maior densidade. Sobram 4 de capacidade e nenhum outro item
+cabe. Ele termina com 30."
+
+4. O que a PD faz?
+"Ignora o A e pega B e C: custo 10, valor 44."
+
+5. Então o guloso está errado?
+"Não em todos os casos. Ele acerta muitas vezes — é uma heurística boa. O que o
+contraexemplo mostra é que ele não tem garantia."
+
+6. Por que esse exemplo é o pior tipo de erro?
+"Porque a decisão do guloso parece correta: ele escolheu o item com melhor
+custo-benefício. O erro está em não olhar o que sobra depois."
+
+
+===========================================================
+BLOCO B — DESEMPENHO (lâmina 16)
+===========================================================
+
+7. Qual a diferença de custo entre os dois?
+"A PD gasta tempo e espaço O(NW), porque precisa da tabela inteira. O guloso gasta
+O(N log N) de tempo e apenas O(N) de memória."
+
+8. Por que a memória da PD é um problema prático?
+"Porque NW cresce com o orçamento. Numa janela de 128 mil tokens, a tabela passa de
+9 milhões de estados — dezenas de megabytes só para ela."
+
+9. Quando o guloso é a escolha certa?
+"Quando latência e memória importam mais do que o último ponto de relevância — por
+exemplo, sistemas em tempo real."
+
+10. Quando a PD é a escolha certa?
+"Quando se quer garantia de ótimo e existe folga de tempo e de memória — por exemplo,
+geração offline de contexto."
+
+
+===========================================================
+BLOCO C — SUÍTE I: FRONTEIRAS E INTEGRIDADE (lâmina 17)
+===========================================================
+
+11. O que a primeira suíte de testes verifica?
+"O comportamento em fronteiras e a integridade dos dados: capacidade zero ou negativa,
+item com custo maior que o orçamento, e o caso em que tudo cabe."
+
+12. Por que testar capacidade zero e negativa?
+"Para garantir que o algoritmo devolve conjunto vazio e não quebra. É o caso degenerado
+da mochila."
+
+13. O que é testar "imutabilidade dos dados de entrada"?
+"Verificar que o algoritmo não altera os arrays originais. Se ele ordenasse a lista
+recebida, por exemplo, a próxima chamada veria dados diferentes."
+
+14. Por que isso importa?
+"Porque o seletor é chamado dentro de um pipeline. Efeito colateral em entrada
+compartilhada gera bug difícil de rastrear."
+
+15. O que mais vocês verificam estruturalmente?
+"Que os itens selecionados são únicos, que a soma dos pesos e das relevâncias bate com
+o consumo real, e que o backtracking reconstrói exatamente os itens do ótimo."
+
+
+===========================================================
+BLOCO D — SUÍTE II: PROVA DE OPTIMALIDADE (lâmina 18)
+===========================================================
+
+16. O que é o "oráculo"?
+"Uma implementação por força bruta que gera e avalia todos os subconjuntos possíveis da
+entrada. Como ela testa tudo, o resultado dela é a referência absoluta."
+
+17. Se a força bruta é exponencial, por que usar?
+"Porque só roda em instâncias pequenas, dentro do teste. Em produção seria inviável —
+o objetivo ali é ser juiz, não ser solução."
+
+18. Como vocês concluem que a PD é ótima?
+"Mostrando que a PD atinge exatamente o mesmo valor máximo que a enumeração completa,
+em várias instâncias pequenas. Isso é uma comprovação empírica."
+
+19. Empírico ou formal?
+"Empírico, sobre um conjunto de instâncias. A garantia formal vem da própria
+subestrutura ótima da mochila; o oráculo confirma na prática."
+
+20. O que é o "teste do contraexemplo guloso" automatizado?
+"É um teste que roda aquela instância de capacidade 10 e exige que a PD devolva 44, não
+30. Se alguém quebrar a lógica, o teste acusa."
+
+21. Quantos casos de teste existem no total?
+"Oito casos na etapa 6, todos aprovados."
+
+
+===========================================================
+NÚMEROS PARA TER NA PONTA DA LÍNGUA
+===========================================================
+Contraexemplo: W = 10  |  A(6, 30, 5,0)  |  B(5, 22, 4,4)  |  C(5, 22, 4,4)
+Guloso = 30  |  PD = 44
+PD: O(NW) tempo e espaço  |  Guloso: O(N log N) tempo, O(N) memória
+8 casos de teste aprovados
+
+
+===========================================================
+O QUE NÃO AFIRMAR
+===========================================================
+- "Provamos matematicamente que a PD é ótima."  -> A prova formal vem da teoria; vocês
+  fizeram validação empírica contra força bruta. Diga "comprovamos empiricamente".
+- "O guloso sempre erra."  -> Não. Ele só não garante.
+- "Testamos com 10 mil casos."  -> São 8 casos na etapa 6.

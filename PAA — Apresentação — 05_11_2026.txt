@@ -1,0 +1,444 @@
+PAA — Apresentação — 05_11_2026
+===============================
+--- Lamina 1 ---
+Atividade 2
+Grupo 2
+
+Seleção de contexto com limite de tokens: programação dinâmica versus método guloso.
+
+
+Diego Bispo
+Gabriel Marques
+Laryssa Andrade
+Kaio Santos
+Victor Melo
+[Notas do apresentador]
+Professor Glauco, nós somos o Grupo 2. Nosso trabalho compara programação dinâmica e método guloso para selecionar trechos relevantes dos documentos, respeitando um limite de tokens.
+
+--- Lamina 2 ---
+Diego Bispo
+Grupo 2
+
+--- Lamina 3 ---
+Da AV1 à seleção de contexto
+Mesmo corpus; uma nova decisão sobre o que cabe no contexto
+BASE DA AV1
+Busca lexical com BM25
+7 PDFs e 182 chunks
+Textos e fontes preservados
+TRILHAS
+A: mochila 0/1 por programação dinâmica
+B: guloso por relevância/token
+OBJETIVO
+Maximizar Σᵢ vᵢxᵢ
+Chunks inteiros, sem repetição
+Sem exceder W
+Grupo 2
+Diego Bispo
+[Notas do apresentador]
+Continuamos a AV1, mantendo os 7 PDFs, os 182 chunks e os scores BM25, que medem a relevância para a consulta.
+
+Escolhemos a trilha A, com mochila binária por programação dinâmica, e a B, com o guloso para comparação.
+
+O objetivo é maximizar a soma dos scores calculados pelo BM25 para cada chunck sem exceder W, nosso orçamento de tokens.
+
+--- Lamina 4 ---
+Da busca às entradas e saídas
+Mesmos candidatos e parâmetros para os dois algoritmos
+ORIGEM
+182 chunks no corpus
+75 com BM25 positivo
+Sem corte Top-k
+ENTRADA
+ID, texto e fonte
+wᵢ: custo em tokens
+vᵢ: score BM25
+Limite W
+SAÍDA
+Chunks selecionados
+IDs, textos e fontes
+Tokens e score totais
+Grupo 2
+Diego Bispo
+[Notas do apresentador]
+Nosso recorte para esse experimento foi a consulta de “critérios para atribuição de bolsas e requisitos de matrícula” que retornou 75 dos 182 chunks com BM25 positivo.
+
+A entrada para o algoritmo é um JSON com o custo em tokens, w_i,  relevância, v_i e o limite W.
+
+A saída reúne os chunks escolhidos com os totais de tokens e scrore.
+
+--- Lamina 5 ---
+Tokenização e limite de contexto
+Uma unidade de custo comum para comparar os dois seletores
+CONTAGEM
+tiktoken 0.14.0
+cl100k_base
+Token ≠ palavra
+74.055 tokens no corpus
+EXPERIMENTO
+37 e 75 candidatos
+4 limites de W
+3 repetições/cenário
+48 medições
+ORÇAMENTO
+W: 512, 1024, 2048 ou 4096
+Σᵢ wᵢxᵢ ≤ W
+xᵢ ∈ {0, 1}
+W inteiro, não negativo
+Grupo 2
+Diego Bispo
+[Notas do apresentador]
+Para contar os tokens, usamos o tiktoken com cl100k_base, que define as regras e o vocabulário da divisão do texto. Um token pode ser uma palavra, parte dela ou pontuação. Fixamos essa configuração para medir os dois algoritmos na mesma unidade.
+
+Os 182 chunks somam 74.055 tokens, incluindo sobreposições. Comparamos os dois algoritmos com 37 e 75 candidatos, quatro valores de W e três repetições, totalizando 48 medições.
+W limita os tokens dos chunks selecionados. Na janela de contexto, também precisamos reservar espaço para as instruções, a consulta e a resposta.
+
+--- Lamina 6 ---
+Baseline, corretude e casos de borda
+Critérios de aceitação e comportamentos esperados
+CASOS
+Vazio / W = 0 → ∅
+Item > W → fora
+Empate → regra fixa
+ID repetido → erro
+CORRETUDE
+IDs da entrada, únicos
+Custo total ≤ W
+Totais conferem
+PD: valor ótimo
+BASELINE
+Guloso por vᵢ / wᵢ
+Inclui se couber
+Se não, continua
+Sem garantia de ótimo
+Grupo 2
+Diego Bispo
+[Notas do apresentador]
+Conferimos se os chunks selecionados pertencem à entrada, sem repetir IDs nem ultrapassar W. A Programação Dinâmica busca a maior relevância total; o guloso prioriza relevância por token, sem garantir o ótimo.
+Nas funções de seleção, se não houver candidatos ou nenhum couber, o resultado fica vazio. Na validação do pipeline, IDs repetidos são rejeitados; textos iguais com IDs diferentes são preservados.
+Nos empates, o guloso prioriza maior score, menor custo e menor ID. A Programação Dinâmica mantém a escolha anterior.
+
+--- Lamina 7 ---
+Kaio Santos
+Grupo 2
+
+--- Lamina 8 ---
+O Problema da Seleção de Contexto
+Mapeando a otimização para a Mochila 0/1
+SELEÇÃO = MOCHILA 0/1
+Objetivo: Escolher os melhores blocos de texto (chunks).
+Regra 1: Maximizar a relevância total dos conteúdos.
+Regra 2: Respeitar o limite máximo de tokens (W).
+Regra 3: Chunks são indivisíveis (levar 0 ou 1).
+Kaio Santos
+Grupo 2
+[Notas do apresentador]
+A ideia é simples: a mochila tem um limite máximo de espaço, que chamamos de limite de tokens. 
+Nosso objetivo é encher a mochila com os chunks que tragam a maior relevância total. 
+Sabendo também que a mochila é '0 ou 1', ou seja, o chunk é indivisível. Ou você leva o chunk inteiro, ou deixa ele todo para trás.
+
+--- Lamina 9 ---
+Modelagem do Problema
+Mapeamento de chunks de texto para variáveis da Mochila 0/1
+VARIÁVEIS DA MOCHILA 0/1
+C: Conjunto de candidatos (1 a N)
+wi: Custo (quantidade de tokens)
+vi: Relevância (Score BM25)
+xi: Decisão (0 = fora, 1 = dentro)
+W: Orçamento máximo (limite de tokens)
+Kaio Santos
+Grupo 2
+[Notas do apresentador]
+Então, essa é a modelagem matemática do problema: 
+Temos um conjunto C, que são os chunks candidatos. 
+Cada chunck 'i' tem duas características principais: o 'w', que é o peso (quantos tokens ele gasta), e o 'v', que é o valor (a relevância dele, medido por um algoritmo de busca como o BM25). 
+A decisão final fica guardada na variável 'x', que só pode ser 0 ou 1. 
+E o 'W' maiúsculo ali é o limite máximo de tokens definido. 
+A solução deve maximizar o 'v', a relevância, sem estourar o 'W' como representado pelas equações aí no slide.
+
+--- Lamina 10 ---
+Solução 1: Baseline Guloso
+Mapeamento e ordenação de blocos por densidade de valor
+Kaio Santos
+Grupo 2
+[Notas do apresentador]
+Uma forma de resolver é através de uma abordagem gulosa. 
+A ideia é calcular a 'densidade' de cada chunck, que é a relevância dividida pelo custo (v/w). Como se fosse uma métrica para o custo-benefício do chunck. 
+Depois as densidades são ordenadas do melhor para o pior custo-benefício e a solução vai incluindo na mochila, de forma gulosa, até não caber mais chunks. 
+Se der empate de densidade, ele desempata pela maior relevância ou menor custo. 
+Essa abordagem roda em tempo O(N log N) por causa da ordenação.
+
+--- Lamina 11 ---
+Solução 2: Programação Dinâmica (DP)
+Construção da solução ótima via matriz e preenchimento bottom-up
+Kaio Santos
+Grupo 2
+[Notas do apresentador]
+Uma outra abordagem para o problema é utilizar a Programação Dinâmica. 
+Com DP construímos uma tabela de baixo para cima (bottom-up).
+Cada célula dessa tabela, que chamamos de DP[i][c], vai guardar a resposta pra pergunta: 'Qual é a melhor relevância que eu consigo se eu usar os primeiros i chunks, tendo um limite c?'.
+A DP olha todas as combinações possíveis, reaproveitando os cálculos anteriores. 
+E, por conta disso, a DP tem garantia matemática de que vai encontrar a solução ótima. Diferente da solução gulosa.
+
+--- Lamina 12 ---
+Recorrência de Bellman
+Como a Programação Dinâmica decide incluir ou ignorar um item
+Kaio Santos
+Grupo 2
+[Notas do apresentador]
+Como foi falado anteriormente a programação dinamica baseia-se na construção de uma tabela de relevâncias.
+O preenchimento da tabela ocorre através da recorrência demonstrada no slide. 
+Se o item atual é pesado demais para a capacidade que está sendo testada (w > c), o sistema ignora ele e repete o resultado anterior. 
+Mas, se o item cabe, o sistema faz uma simulação e testa dois cenários: 
+Cenário 1, a mochila sem esse item. 
+Cenário 2, a mochila com esse item, somando a relevância dele e descontando o custo do limite. 
+O cenário que maximizar a relevância é salvo na tabela.
+
+--- Lamina 13 ---
+Backtracking
+Como identificar exatamente quais itens compõem o valor ótimo
+Kaio Santos
+Grupo 2
+[Notas do apresentador]
+Então, no fim das contas, para escolhermos os chunks fazemos o 'Backtracking' na tabela. 
+Começamos na última célula da tabela, com a mochila cheia e o valor máximo. 
+Então, a solução vai andando para trás na tabela. 
+Se o valor mudou de uma linha para a outra, significa que aquele item foi incluído, então anotamos ele e reduzimos o espaço da mochila. 
+O backtracking garante que cada chunk foi pego no máximo uma vez e sem estourar o limite.
+
+--- Lamina 14 ---
+Gabriel Marques
+Grupo 2
+[Notas do apresentador]
+Olá, meu nome é Gabriel Marques e vou continuar falando um pouco sobre as soluções utilizadas no nosso trabalho.
+
+--- Lamina 15 ---
+Por que o Guloso Falha? (Contraexemplo)
+O Ponto Cego do Algoritmo Guloso — Capacidade (W) = 10
+Gabriel Marques
+Grupo 2
+44 > 30
+Item | wi | vi | vi / wi
+A | 6 | 30 | 5.0
+B | 5 | 22 | 4.4
+C | 5 | 22 | 4.4
+[Notas do apresentador]
+Agora vamos à prova de que o algoritmo guloso não garante solução ótima através de um contra-exemplo.
+Nesse exemplo o limite da mochila é 10. 
+O algoritmo guloso calcula a densidade e vê que o Item A tem densidade 5.0 (a maior). Ele pega o A, o que acaba custando 6. Sobram 4 de custo disponível. 
+Nenhum dos outros cabe. O Guloso termina com 30 de relevância. 
+Já a Programação Dinâmica olha o todo. Ela ignora o A e pega o B e o C. Logo, a soma dos custos é 10. Soma das relevâncias é 22 + 22 = 44. 
+Como 44 é muito maior que 30, provamos que o Guloso não achou a solução ótima, ao contrário da DP.
+
+--- Lamina 16 ---
+Comparação de Desempenho
+Programação Dinâmica vs Guloso
+Gabriel Marques
+Grupo 2
+[Notas do apresentador]
+Porém, fazendo uma comparação de desempenho vemos que:
+A DP gasta tempo e espaço O(NW), ou seja, multiplica a quantidade de itens pelo tamanho da mochila. 
+Se uma mochila de tokens tiver 128 mil tokens (como nos modelos de IA de hoje), a matriz vai acabar ficando gigantesca e consumir muita RAM. 
+Já o Guloso resolve o problema, sem garantir a solução ótima, mas gastando pouca memória, apenas O(N).
+
+--- Lamina 17 ---
+Validação da DP: Limites e Integridade
+Suíte de Testes I: Fronteiras e Integridade do Algoritmo
+Gabriel Marques
+Grupo 2
+[Notas do apresentador]
+Para atestar a robustez da Programação Dinâmica, estruturamos a suíte de testes em duas etapas. 
+
+A primeira foca na resiliência e integridade da implementação. 
+
+Submetemos o algoritmo a cenários de fronteira severos: mochilas com capacidade zero ou negativa, itens com custo maior que o orçamento total, e o cenário onde tudo cabe.
+
+Do ponto de vista estrutural, validamos a imutabilidade dos dados de entrada, ou seja, o algoritmo não pode corromper os arrays originais. 
+
+Também implementamos asserções para garantir que os itens selecionados são únicos, que a soma dos pesos e das relevancias bate exatamente com a capacidade utilizada e que o backtracking reconstrói os itens de forma perfeita.
+
+--- Lamina 18 ---
+Validação da DP: Prova de Lógica
+Suíte de Testes II: Prova de Optimalidade
+Gabriel Marques
+Grupo 2
+[Notas do apresentador]
+A segunda etapa dos nossos testes é dedicada a provar a correção matemática da lógica. 
+
+Primeiro, automatizamos o teste daquele 'contraexemplo guloso' que discutimos antes, atestando via código que a nossa Programação Dinâmica não cai na mesma armadilha subótima. 
+
+Mas a validação definitiva vem do nosso 'Oráculo'. Nós desenvolvemos uma solução paralela baseada em Força Bruta, que gera e avalia exaustivamente todos os subconjuntos possíveis da entrada. 
+
+Sabemos que a Força Bruta tem complexidade exponencial e é impraticável em produção, mas, para instâncias pequenas em ambiente de teste, ela funciona como um juiz perfeito. 
+
+Ao demonstrar que a Programação Dinâmica atinge exatamente o mesmo valor máximo que a enumeração completa, nós comprovamos empiricamente que o nosso algoritmo encontra, de fato, a solução ótima do Problema da Mochila 0/1.
+
+--- Lamina 19 ---
+Victor de Melo
+Grupo 2
+[Notas do apresentador]
+Olá, meu nome é Gabriel Marques e vou continuar falando um pouco sobre as soluções utilizadas no nosso trabalho.
+
+--- Lamina 20 ---
+[LAMINA SOMENTE COM IMAGEM - 2 imagem(ns); use --images para extrair]
+
+--- Lamina 21 ---
+[LAMINA SOMENTE COM IMAGEM - 2 imagem(ns); use --images para extrair]
+
+--- Lamina 22 ---
+[LAMINA SOMENTE COM IMAGEM - 1 imagem(ns); use --images para extrair]
+
+--- Lamina 23 ---
+[LAMINA SOMENTE COM IMAGEM - 1 imagem(ns); use --images para extrair]
+
+--- Lamina 24 ---
+[LAMINA SOMENTE COM IMAGEM - 1 imagem(ns); use --images para extrair]
+
+--- Lamina 25 ---
+[LAMINA SOMENTE COM IMAGEM - 1 imagem(ns); use --images para extrair]
+
+--- Lamina 26 ---
+Laryssa Andrade
+Grupo 2
+[Notas do apresentador]
+Olá, meu nome é Gabriel Marques e vou continuar falando um pouco sobre as soluções utilizadas no nosso trabalho.
+
+--- Lamina 27 ---
+Métricas e Benchmark
+Comparação empírica entre o algoritmo guloso e a programação dinâmica
+Laryssa Andrade
+Grupo 2
+Ambiente Experimental: Mesmas entradas, parâmetros de teste e ambiente unificado de execução.
+Tempo de Seleção
+time.perf_counter()
+Pico de Memória
+tracemalloc
+Relevância BM25
+Score lexical total
+Tokens Utilizados
+Ocupação do limite W
+[Notas do apresentador]
+A segunda etapa dos nossos testes é dedicada a provar a correção matemática da lógica. 
+
+Primeiro, automatizamos o teste daquele 'contraexemplo guloso' que discutimos antes, atestando via código que a nossa Programação Dinâmica não cai na mesma armadilha subótima. 
+
+Mas a validação definitiva vem do nosso 'Oráculo'. Nós desenvolvemos uma solução paralela baseada em Força Bruta, que gera e avalia exaustivamente todos os subconjuntos possíveis da entrada. 
+
+Sabemos que a Força Bruta tem complexidade exponencial e é impraticável em produção, mas, para instâncias pequenas em ambiente de teste, ela funciona como um juiz perfeito. 
+
+Ao demonstrar que a Programação Dinâmica atinge exatamente o mesmo valor máximo que a enumeração completa, nós comprovamos empiricamente que o nosso algoritmo encontra, de fato, a solução ótima do Problema da Mochila 0/1.
+
+--- Lamina 28 ---
+Configuração Experimental
+Parâmetros, volumetria de medições e instrumentação de software
+Laryssa Andrade
+Grupo 2
+ESCALAS & ORÇAMENTOS
+PLANO AMOSTRAL
+3 repetições para cada combinação de cenário
+(2 escalas × 4 limites de W × 3 repetições)
+INSTRUMENTAÇÃO
+48
+MEDIÇÕES TOTAIS
+• 2 Escalas de Entrada (N):
+N = 37 e N = 75
+• 4 Orçamentos de Tokens (W):
+512, 1024, 2048 e 4096
+time.perf_counter()
+Mede latência com precisão de nanossegundos.
+tracemalloc
+Rastreia o pico de memória RAM alocada em KB.
+[Notas do apresentador]
+A segunda etapa dos nossos testes é dedicada a provar a correção matemática da lógica. 
+
+Primeiro, automatizamos o teste daquele 'contraexemplo guloso' que discutimos antes, atestando via código que a nossa Programação Dinâmica não cai na mesma armadilha subótima. 
+
+Mas a validação definitiva vem do nosso 'Oráculo'. Nós desenvolvemos uma solução paralela baseada em Força Bruta, que gera e avalia exaustivamente todos os subconjuntos possíveis da entrada. 
+
+Sabemos que a Força Bruta tem complexidade exponencial e é impraticável em produção, mas, para instâncias pequenas em ambiente de teste, ela funciona como um juiz perfeito. 
+
+Ao demonstrar que a Programação Dinâmica atinge exatamente o mesmo valor máximo que a enumeração completa, nós comprovamos empiricamente que o nosso algoritmo encontra, de fato, a solução ótima do Problema da Mochila 0/1.
+
+--- Lamina 29 ---
+Resultados de Desempenho
+Escala completa com N = 75 candidatos
+Laryssa Andrade
+Grupo 2
+W | Guloso (Tempo / Memória) | Programação Dinâmica
+512 | 0,1441 ms / 3,549 KB | 9,6147 ms / 321,172 KB
+1024 | 0,5354 ms / 2,351 KB | 50,8782 ms / 699,812 KB
+2048 | 0,0968 ms / 2,351 KB | 159,4285 ms / 1.636,367 KB
+4096 | 0,1360 ms / 2,383 KB | 482,0712 ms / 4.130,406 KB
+★
+Guloso é estável e submilissegundo; a PD cresce de acordo com a complexidade O(N·W).
+[Notas do apresentador]
+A segunda etapa dos nossos testes é dedicada a provar a correção matemática da lógica. 
+
+Primeiro, automatizamos o teste daquele 'contraexemplo guloso' que discutimos antes, atestando via código que a nossa Programação Dinâmica não cai na mesma armadilha subótima. 
+
+Mas a validação definitiva vem do nosso 'Oráculo'. Nós desenvolvemos uma solução paralela baseada em Força Bruta, que gera e avalia exaustivamente todos os subconjuntos possíveis da entrada. 
+
+Sabemos que a Força Bruta tem complexidade exponencial e é impraticável em produção, mas, para instâncias pequenas em ambiente de teste, ela funciona como um juiz perfeito. 
+
+Ao demonstrar que a Programação Dinâmica atinge exatamente o mesmo valor máximo que a enumeração completa, nós comprovamos empiricamente que o nosso algoritmo encontra, de fato, a solução ótima do Problema da Mochila 0/1.
+
+--- Lamina 30 ---
+Qualidade dos Contextos Selecionados
+Pontuação BM25 e eficiência no preenchimento da capacidade de tokens
+Laryssa Andrade
+Grupo 2
+Empate Total em W = 512, 1024 e 2048
+Ambos selecionaram exatamente o mesmo subconjunto e score de chunks.
+DIVERGÊNCIA EM W = 4096
+N = 75 Chunks
+GULOSO
+PROGRAMAÇÃO DINÂMICA
+Ganho Real da PD: +2,7283 pontos
+60,3138 > 57,5855
+57,5855
+3.820 tokens
+60,3138
+4.093 tokens
+[Notas do apresentador]
+A segunda etapa dos nossos testes é dedicada a provar a correção matemática da lógica. 
+
+Primeiro, automatizamos o teste daquele 'contraexemplo guloso' que discutimos antes, atestando via código que a nossa Programação Dinâmica não cai na mesma armadilha subótima. 
+
+Mas a validação definitiva vem do nosso 'Oráculo'. Nós desenvolvemos uma solução paralela baseada em Força Bruta, que gera e avalia exaustivamente todos os subconjuntos possíveis da entrada. 
+
+Sabemos que a Força Bruta tem complexidade exponencial e é impraticável em produção, mas, para instâncias pequenas em ambiente de teste, ela funciona como um juiz perfeito. 
+
+Ao demonstrar que a Programação Dinâmica atinge exatamente o mesmo valor máximo que a enumeração completa, nós comprovamos empiricamente que o nosso algoritmo encontra, de fato, a solução ótima do Problema da Mochila 0/1.
+
+--- Lamina 31 ---
+Testes e Conclusão
+Validação da suíte de 8 casos e síntese de trade-offs
+Laryssa Andrade
+Grupo 2
+✓ STATUS: 100% COBERTURA
+✓ Caso normal
+✓ Capacidade zero
+✓ Item maior que W
+✓ Entrada ampla
+✓ Empate determinístico
+✓ Entrada vazia
+✓ Duplicatas s/ mutação
+! Contraexemplo guloso
+Guloso: Eficiência Máxima
+Mais rápido e econômico em memória. Ideal para sistemas de baixa latência em tempo real.
+PD: Solução Ótima Garantida
+Garante a solução ótima matemática e extrai maior valor lexical em grandes orçamentos (W=4096).
+✓
+8 CASOS DE TESTE DA ETAPA 6 APROVADOS
+[Notas do apresentador]
+A segunda etapa dos nossos testes é dedicada a provar a correção matemática da lógica. 
+
+Primeiro, automatizamos o teste daquele 'contraexemplo guloso' que discutimos antes, atestando via código que a nossa Programação Dinâmica não cai na mesma armadilha subótima. 
+
+Mas a validação definitiva vem do nosso 'Oráculo'. Nós desenvolvemos uma solução paralela baseada em Força Bruta, que gera e avalia exaustivamente todos os subconjuntos possíveis da entrada. 
+
+Sabemos que a Força Bruta tem complexidade exponencial e é impraticável em produção, mas, para instâncias pequenas em ambiente de teste, ela funciona como um juiz perfeito. 
+
+Ao demonstrar que a Programação Dinâmica atinge exatamente o mesmo valor máximo que a enumeração completa, nós comprovamos empiricamente que o nosso algoritmo encontra, de fato, a solução ótima do Problema da Mochila 0/1.
+
+AVISO: 6 lamina(s) sem texto (somente imagem).

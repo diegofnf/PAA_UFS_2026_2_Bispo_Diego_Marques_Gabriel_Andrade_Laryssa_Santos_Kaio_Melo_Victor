@@ -1,0 +1,150 @@
+PERGUNTAS PROVÁVEIS — KAIO SANTOS
+PAA — AV2 — 05/11/2026 — Grupo 2
+Lâminas: 7 (divisor), 8, 9, 10, 11, 12, 13
+Assunto: modelagem da mochila, guloso como baseline, Programação Dinâmica, recorrência
+de Bellman, backtracking
+
+
+===========================================================
+BLOCO A — MODELAGEM
+===========================================================
+
+1. Por que esse problema é uma mochila 0/1?
+"Porque temos um orçamento único (W, em tokens) e cada item é indivisível: o chunk
+entra inteiro ou não entra. Isso é exatamente a mochila binária."
+
+2. O que é o conjunto C?
+"O conjunto de chunks candidatos, de 1 a N. No nosso caso, N = 75."
+
+3. O que significam w, v e x?
+"w é o custo em tokens, v é a relevância (score BM25) e x é a decisão: 0 deixa fora,
+1 põe dentro."
+
+4. O que é o W?
+"O orçamento máximo de tokens para os trechos. No experimento, 512 a 4.096."
+
+5. Qual é o objetivo formal?
+"Maximizar o somatório de v vezes x, sujeito a somatório de w vezes x menor ou igual a
+W, com x binário."
+
+6. Por que não dá para simplesmente ordenar por relevância?
+"Porque ordenar é escolha local. Um chunk muito relevante pode ser tão caro que impede
+levar dois ou três medianos que, juntos, valem mais. Isso é decisão de subconjunto."
+
+7. Por que a mochila não é fracionária?
+"Porque não existe meio chunk: cortar um trecho ao meio quebra o sentido do texto e
+perde a referência de fonte."
+
+
+===========================================================
+BLOCO B — GULOSO (baseline)
+===========================================================
+
+8. Como funciona o guloso?
+"Calcula a densidade v/w de cada chunk, ordena do maior para o menor e vai incluindo
+enquanto couber. Se não cabe, passa para o próximo."
+
+9. Por que usar v/w e não v?
+"Porque v sozinho favorece o item mais caro. v/w mede valor por token, que é o
+custo-benefício dentro do orçamento."
+
+10. Qual a complexidade do guloso?
+"O(N log N) por causa da ordenação; a varredura depois é linear. A memória é O(N)."
+
+11. Como o guloso desempata?
+"Maior score, depois menor custo, depois menor ID. Ordem total e estável, então o
+resultado é sempre o mesmo."
+
+12. O guloso garante a solução ótima?
+"Não. Ele é uma heurística: faz a melhor escolha local e não olha o efeito no restante
+do orçamento."
+
+13. Então por que usar o guloso?
+"Porque é rápido e barato em memória, e serve de baseline — se ele empata com a PD em
+alguns cenários, isso também é um resultado."
+
+
+===========================================================
+BLOCO C — PROGRAMAÇÃO DINÂMICA
+===========================================================
+
+14. Como a PD resolve o problema?
+"Constrói uma tabela DP[i][c] de baixo para cima, onde i é a quantidade de itens
+considerados e c é a capacidade disponível."
+
+15. O que exatamente guarda a célula DP[i][c]?
+"A melhor relevância possível usando os primeiros i chunks com orçamento c."
+
+16. Explique a recorrência.
+"Se o item i não cabe (w maior que c), a célula herda DP[i-1][c]. Se cabe, é o máximo
+entre não incluir (DP[i-1][c]) e incluir (v mais DP[i-1][c - w])."
+
+17. Quais são os casos-base?
+"DP[0][c] = 0, porque sem itens o valor é zero, e DP[i][0] = 0, porque sem orçamento
+não cabe nada."
+
+18. Por que "bottom-up"?
+"Porque cada célula depende só da linha anterior, que já foi calculada. Não precisa de
+recursão nem de memoização explícita."
+
+19. Qual a complexidade da PD?
+"Tempo e espaço O(NW): são (N+1) vezes (W+1) estados, cada um resolvido em tempo
+constante."
+
+20. Por que a PD é ótima?
+"Porque ela compara explicitamente as duas decisões possíveis para cada item e cada
+capacidade, e a solução ótima tem subestrutura ótima — o ótimo de um subproblema entra
+no ótimo do problema maior."
+
+21. O v pode ser decimal?
+"Sim. O score BM25 é decimal. O que precisa ser inteiro é o W, porque ele indexa as
+colunas da tabela."
+
+22. Por que a DP precisa que W seja inteiro?
+"Porque a tabela tem uma coluna por capacidade. Com W fracionário a tabela seria
+infinita."
+
+23. Daria para usar menos memória?
+"Daria, guardando só duas linhas (O(W)) para achar o valor ótimo. Mas aí você perde a
+tabela e não consegue fazer o backtracking direto."
+
+
+===========================================================
+BLOCO D — BACKTRACKING
+===========================================================
+
+24. O que é o backtracking?
+"É a volta pela tabela para descobrir quais itens formaram aquele valor ótimo. A tabela
+guarda o valor, não a lista de itens."
+
+25. Como o backtracking decide se um item entrou?
+"Compara DP[i][c] com DP[i-1][c]. Se mudou, o item i foi incluído; então marca o item e
+reduz a capacidade em w. Se não mudou, volta uma linha."
+
+26. Onde começa e onde termina?
+"Começa na célula (N, W) e termina quando i chega a zero ou a capacidade zera."
+
+27. Qual a complexidade do backtracking?
+"O(N): uma passada, uma linha por vez."
+
+28. Como vocês sabem que o backtracking está certo?
+"Somando os pesos e as relevâncias dos itens reconstruídos e conferindo que batem com o
+valor da célula (N, W). Também verificamos que não há item repetido."
+
+
+===========================================================
+NÚMEROS PARA TER NA PONTA DA LÍNGUA
+===========================================================
+Guloso: O(N log N), memória O(N), densidade v/w
+PD: O(NW) tempo e espaço, reconstrução O(N)
+Estados em W = 4.096, N = 75: 76 x 4.097 = ~311 mil
+N = 75  |  w entre 148 e 1.721 tokens  |  W de 512 a 4.096
+
+
+===========================================================
+O QUE NÃO AFIRMAR
+===========================================================
+- "A PD é sempre mais rápida."  -> Nunca é. Ela é ótima em valor, não em tempo.
+- "O guloso erra sempre."  -> Não. Em W = 512, 1.024 e 2.048 ele acertou o mesmo
+  subconjunto da PD. Ele só não GARANTE o ótimo.
+- "A PD é exponencial."  -> Não. É pseudo-polinomial: O(NW).
