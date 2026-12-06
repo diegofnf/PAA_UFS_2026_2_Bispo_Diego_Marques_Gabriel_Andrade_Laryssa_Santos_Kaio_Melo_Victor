@@ -1,0 +1,4 @@
+  File "<string>", line 3
+    doc = fitz.open(\
+                   ^
+SyntaxError: '(' was never closed
